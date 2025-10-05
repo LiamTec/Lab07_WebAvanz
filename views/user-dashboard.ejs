@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard Usuario - Auth App</title>
+    
+    <!-- Materialize CSS -->
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/materialize/1.0.0/css/materialize.min.css" rel="stylesheet">
+    <!-- Material Icons -->
+    <link href="https://fonts.googleapis.com/icon?family=Material+Icons" rel="stylesheet">
+    <!-- Custom CSS -->
+    <link href="/css/style.css" rel="stylesheet">
+</head>
+<body class="grey lighten-4">
+    <!-- Navbar -->
+    <nav class="blue darken-2">
+        <div class="nav-wrapper container">
+            <a href="/" class="brand-logo">
+                <i class="material-icons left">security</i>Auth App
+            </a>
+            <ul id="nav-mobile" class="right hide-on-med-and-down">
+                <li><a href="/profile"><i class="material-icons left">account_circle</i>Mi Perfil</a></li>
+                <li><a href="/dashboard"><i class="material-icons left">dashboard</i>Dashboard</a></li>
+                <li><a href="#" onclick="logout()"><i class="material-icons left">logout</i>Cerrar Sesión</a></li>
+            </ul>
+        </div>
+    </nav>
+
+    <!-- Main Content -->
+    <main class="container" style="margin-top: 2rem;">
+        <div class="row">
+            <div class="col s12">
+                <div class="card">
+                    <div class="card-content">
+                        <span class="card-title">
+                            <i class="material-icons left">dashboard</i>
+                            Bienvenido al Dashboard
+                        </span>
+                        <p>Hola <strong id="userName">Usuario</strong>, aquí están tus datos principales.</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="row">
+            <div class="col s12 m6">
+                <div class="card dashboard-card blue lighten-1 white-text">
+                    <div class="card-content">
+                        <i class="material-icons">account_circle</i>
+                        <h5>Mi Perfil</h5>
+                        <p>Ver y editar mi información personal</p>
+                        <a href="/profile" class="btn white blue-text">Ver Perfil</a>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="col s12 m6">
+                <div class="card dashboard-card green lighten-1 white-text">
+                    <div class="card-content">
+                        <i class="material-icons">security</i>
+                        <h5>Seguridad</h5>
+                        <p>Información sobre tu cuenta y sesión</p>
+                        <div class="stats-card">
+                            <p class="stats-number" id="sessionTime">--</p>
+                            <p class="stats-label">Tiempo de sesión activa</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="row">
+            <div class="col s12">
+                <div class="card">
+                    <div class="card-content">
+                        <span class="card-title">
+                            <i class="material-icons left">info</i>
+                            Información de la Cuenta
+                        </span>
+                        <div class="row">
+                            <div class="col s12 m6">
+                                <p><strong>Rol:</strong> <span class="chip green white-text">Usuario</span></p>
+                                <p><strong>Estado:</strong> <span class="chip blue white-text">Activo</span></p>
+                            </div>
+                            <div class="col s12 m6">
+                                <p><strong>Último acceso:</strong> <span id="lastAccess">Ahora</span></p>
+                                <p><strong>Token expira en:</strong> <span id="tokenExpiry">--</span></p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- Materialize JS -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/materialize/1.0.0/js/materialize.min.js"></script>
+    
+    <script>
+    document.addEventListener('DOMContentLoaded', function() {
+        M.AutoInit();
+        checkAuth();
+        updateSessionInfo();
+        setInterval(updateSessionInfo, 1000);
+    });
+
+    function checkAuth() {
+        const token = sessionStorage.getItem('token');
+        if (!token) {
+            window.location.href = '/signin';
+            return;
+        }
+        
+        try {
+            const payload = JSON.parse(atob(token.split('.')[1]));
+            const currentTime = Math.floor(Date.now() / 1000);
+            
+            if (payload.exp < currentTime) {
+                sessionStorage.removeItem('token');
+                M.toast({html: 'Tu sesión ha expirado', classes: 'orange'});
+                window.location.href = '/signin';
+                return;
+            }
+            
+            // Update user name if available
+            if (payload.name) {
+                document.getElementById('userName').textContent = payload.name || 'Usuario';
+            }
+        } catch (error) {
+            sessionStorage.removeItem('token');
+            window.location.href = '/signin';
+            return;
+        }
+    }
+
+    function updateSessionInfo() {
+        const token = sessionStorage.getItem('token');
+        if (!token) return;
+        
+        try {
+            const payload = JSON.parse(atob(token.split('.')[1]));
+            const now = Math.floor(Date.now() / 1000);
+            const expiresIn = payload.exp - now;
+            
+            if (expiresIn > 0) {
+                const minutes = Math.floor(expiresIn / 60);
+                const seconds = expiresIn % 60;
+                document.getElementById('tokenExpiry').textContent = `${minutes}m ${seconds}s`;
+                
+                // Session time (approximate)
+                const sessionStart = payload.iat;
+                const sessionDuration = now - sessionStart;
+                const sessionMinutes = Math.floor(sessionDuration / 60);
+                document.getElementById('sessionTime').textContent = `${sessionMinutes} min`;
+            } else {
+                document.getElementById('tokenExpiry').textContent = 'Expirado';
+            }
+        } catch (error) {
+            console.error('Error parsing token:', error);
+        }
+    }
+
+    function logout() {
+        sessionStorage.removeItem('token');
+        M.toast({html: 'Sesión cerrada correctamente', classes: 'green'});
+        setTimeout(() => {
+            window.location.href = '/signin';
+        }, 1000);
+    }
+    </script>
+</body>
+</html>

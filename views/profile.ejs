@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mi Perfil - Auth App</title>
+    
+    <!-- Materialize CSS -->
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/materialize/1.0.0/css/materialize.min.css" rel="stylesheet">
+    <!-- Material Icons -->
+    <link href="https://fonts.googleapis.com/icon?family=Material+Icons" rel="stylesheet">
+    <!-- Custom CSS -->
+    <link href="/css/style.css" rel="stylesheet">
+</head>
+<body class="grey lighten-4">
+    <!-- Navbar -->
+    <nav class="blue darken-2">
+        <div class="nav-wrapper container">
+            <a href="/" class="brand-logo">
+                <i class="material-icons left">security</i>Auth App
+            </a>
+            <ul id="nav-mobile" class="right hide-on-med-and-down">
+                <li><a href="/profile"><i class="material-icons left">account_circle</i>Mi Perfil</a></li>
+                <li id="adminLink" style="display: none;"><a href="/admin"><i class="material-icons left">admin_panel_settings</i>Admin</a></li>
+                <li><a href="/dashboard"><i class="material-icons left">dashboard</i>Dashboard</a></li>
+                <li><a href="#" onclick="logout()"><i class="material-icons left">logout</i>Cerrar Sesión</a></li>
+            </ul>
+        </div>
+    </nav>
+
+    <!-- Main Content -->
+    <main class="container" style="margin-top: 2rem;">
+        <div class="row">
+            <div class="col s12">
+                <div class="card">
+                    <div class="card-content">
+                        <span class="card-title">
+                            <i class="material-icons left">account_circle</i>
+                            Mi Perfil
+                        </span>
+                        <p>Aquí puedes ver tu información personal.</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div id="loadingProfile" class="center-align" style="padding: 2rem;">
+            <div class="preloader-wrapper big active">
+                <div class="spinner-layer spinner-blue-only">
+                    <div class="circle-clipper left">
+                        <div class="circle"></div>
+                    </div>
+                    <div class="gap-patch">
+                        <div class="circle"></div>
+                    </div>
+                    <div class="circle-clipper right">
+                        <div class="circle"></div>
+                    </div>
+                </div>
+            </div>
+            <p>Cargando información del perfil...</p>
+        </div>
+
+        <div id="profileContent" style="display: none;">
+            <div class="row">
+                <div class="col s12 m4">
+                    <div class="card">
+                        <div class="card-content center-align">
+                            <img id="profileImage" src="" alt="Foto de perfil" class="profile-avatar" 
+                                 onerror="this.src='https://via.placeholder.com/150/2196f3/ffffff?text=Usuario'">
+                            <h5 id="userName"></h5>
+                            <p id="userEmail" class="grey-text"></p>
+                            <div class="chips" id="userRoles"></div>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="col s12 m8">
+                    <div class="card">
+                        <div class="card-content">
+                            <span class="card-title">Información Personal</span>
+                            
+                            <div class="row">
+                                <div class="col s12 m6">
+                                    <p><strong>Nombre:</strong> <span id="displayName">--</span></p>
+                                    <p><strong>Apellido:</strong> <span id="displayLastName">--</span></p>
+                                    <p><strong>Email:</strong> <span id="displayEmail">--</span></p>
+                                </div>
+                                <div class="col s12 m6">
+                                    <p><strong>Teléfono:</strong> <span id="displayPhone">--</span></p>
+                                    <p><strong>Fecha de nacimiento:</strong> <span id="displayBirthdate">--</span></p>
+                                    <p><strong>Edad:</strong> <span id="displayAge">--</span> años</p>
+                                </div>
+                            </div>
+                            
+                            <div class="row">
+                                <div class="col s12">
+                                    <p><strong>Dirección:</strong> <span id="displayAddress">--</span></p>
+                                    <p><strong>Foto de perfil:</strong> <span id="displayUrlProfile">--</span></p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="row">
+                <div class="col s12">
+                    <div class="card">
+                        <div class="card-content">
+                            <span class="card-title">Información de la Cuenta</span>
+                            <div class="row">
+                                <div class="col s12 m6">
+                                    <p><strong>Fecha de registro:</strong> <span id="createdAt">--</span></p>
+                                    <p><strong>Última actualización:</strong> <span id="updatedAt">--</span></p>
+                                </div>
+                                <div class="col s12 m6">
+                                    <p><strong>ID de usuario:</strong> <span id="userId">--</span></p>
+                                    <p><strong>Estado:</strong> <span class="chip green white-text">Activo</span></p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- Materialize JS -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/materialize/1.0.0/js/materialize.min.js"></script>
+    
+    <script>
+    document.addEventListener('DOMContentLoaded', function() {
+        M.AutoInit();
+        checkAuth();
+        loadProfile();
+    });
+
+    function checkAuth() {
+        const token = sessionStorage.getItem('token');
+        if (!token) {
+            window.location.href = '/signin';
+            return;
+        }
+        
+        try {
+            const payload = JSON.parse(atob(token.split('.')[1]));
+            const currentTime = Math.floor(Date.now() / 1000);
+            
+            if (payload.exp < currentTime) {
+                sessionStorage.removeItem('token');
+                M.toast({html: 'Tu sesión ha expirado', classes: 'orange'});
+                window.location.href = '/signin';
+                return;
+            }
+            
+            // Show admin link if user is admin
+            if (payload.roles && payload.roles.includes('admin')) {
+                const adminLink = document.getElementById('adminLink');
+                if (adminLink) adminLink.style.display = 'block';
+            }
+        } catch (error) {
+            sessionStorage.removeItem('token');
+            window.location.href = '/signin';
+            return;
+        }
+    }
+
+    async function loadProfile() {
+        try {
+            const token = sessionStorage.getItem('token');
+            console.log('Token:', token ? 'exists' : 'missing');
+            
+            const response = await fetch('/api/users/me', {
+                headers: {
+                    'Authorization': `Bearer ${token}`,
+                    'Content-Type': 'application/json'
+                }
+            });
+            
+            console.log('Response status:', response.status);
+            
+            if (response.ok) {
+                const user = await response.json();
+                console.log('User data:', user);
+                populateProfile(user);
+            } else {
+                const errorData = await response.json();
+                console.error('Error response:', errorData);
+                M.toast({html: errorData.message || 'Error al cargar el perfil', classes: 'red'});
+            }
+        } catch (error) {
+            console.error('Connection error:', error);
+            M.toast({html: 'Error de conexión: ' + error.message, classes: 'red'});
+        } finally {
+            document.getElementById('loadingProfile').style.display = 'none';
+            document.getElementById('profileContent').style.display = 'block';
+        }
+    }
+
+    function populateProfile(user) {
+        console.log('Populating profile with:', user);
+        
+        // Imagen y información básica
+        const profileImage = document.getElementById('profileImage');
+        const userName = document.getElementById('userName');
+        const userEmail = document.getElementById('userEmail');
+        
+        if (profileImage) profileImage.src = user.url_profile || 'https://via.placeholder.com/150/2196f3/ffffff?text=Usuario';
+        if (userName) userName.textContent = `${user.name || ''} ${user.lastName || ''}`.trim();
+        if (userEmail) userEmail.textContent = user.email || 'N/A';
+        
+        // Roles
+        const rolesContainer = document.getElementById('userRoles');
+        if (rolesContainer && user.roles) {
+            rolesContainer.innerHTML = '';
+            user.roles.forEach(role => {
+                const chip = document.createElement('div');
+                const roleName = typeof role === 'object' ? role.name : role;
+                chip.className = `chip ${roleName === 'admin' ? 'red' : 'blue'} white-text`;
+                chip.textContent = roleName;
+                rolesContainer.appendChild(chip);
+            });
+        }
+        
+        // Información personal
+        const fields = {
+            'displayName': user.name,
+            'displayLastName': user.lastName,
+            'displayEmail': user.email,
+            'displayPhone': user.phoneNumber,
+            'displayAddress': user.address,
+            'displayUrlProfile': user.url_profile,
+            'userId': user._id
+        };
+        
+        Object.entries(fields).forEach(([elementId, value]) => {
+            const element = document.getElementById(elementId);
+            if (element) element.textContent = value || 'N/A';
+        });
+        
+        // Fechas y edad
+        if (user.birthdate) {
+            const displayBirthdate = document.getElementById('displayBirthdate');
+            const displayAge = document.getElementById('displayAge');
+            if (displayBirthdate) displayBirthdate.textContent = formatDate(user.birthdate);
+            if (displayAge) displayAge.textContent = user.age || calculateAge(user.birthdate);
+        }
+        
+        // Información de la cuenta
+        const createdAt = document.getElementById('createdAt');
+        const updatedAt = document.getElementById('updatedAt');
+        if (createdAt && user.createdAt) createdAt.textContent = formatDate(user.createdAt);
+        if (updatedAt && user.updatedAt) updatedAt.textContent = formatDate(user.updatedAt);
+    }
+
+    function formatDate(dateString) {
+        const options = { 
+            year: 'numeric', 
+            month: 'long', 
+            day: 'numeric' 
+        };
+        return new Date(dateString).toLocaleDateString('es-ES', options);
+    }
+
+    function calculateAge(birthdate) {
+        const today = new Date();
+        const birth = new Date(birthdate);
+        let age = today.getFullYear() - birth.getFullYear();
+        const monthDiff = today.getMonth() - birth.getMonth();
+        
+        if (monthDiff < 0 || (monthDiff === 0 && today.getDate() < birth.getDate())) {
+            age--;
+        }
+        
+        return age;
+    }
+
+    function logout() {
+        sessionStorage.removeItem('token');
+        M.toast({html: 'Sesión cerrada correctamente', classes: 'green'});
+        setTimeout(() => {
+            window.location.href = '/signin';
+        }, 1000);
+    }
+    </script>
+</body>
+</html>

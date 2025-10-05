@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard Admin - Auth App</title>
+    
+    <!-- Materialize CSS -->
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/materialize/1.0.0/css/materialize.min.css" rel="stylesheet">
+    <!-- Material Icons -->
+    <link href="https://fonts.googleapis.com/icon?family=Material+Icons" rel="stylesheet">
+    <!-- Custom CSS -->
+    <link href="/css/style.css" rel="stylesheet">
+</head>
+<body class="grey lighten-4">
+    <!-- Navbar -->
+    <nav class="blue darken-2">
+        <div class="nav-wrapper container">
+            <a href="/" class="brand-logo">
+                <i class="material-icons left">security</i>Auth App
+            </a>
+            <ul id="nav-mobile" class="right hide-on-med-and-down">
+                <li><a href="/profile"><i class="material-icons left">account_circle</i>Mi Perfil</a></li>
+                <li><a href="/admin"><i class="material-icons left">admin_panel_settings</i>Admin</a></li>
+                <li><a href="/dashboard"><i class="material-icons left">dashboard</i>Dashboard</a></li>
+                <li><a href="#" onclick="logout()"><i class="material-icons left">logout</i>Cerrar Sesión</a></li>
+            </ul>
+        </div>
+    </nav>
+
+    <!-- Main Content -->
+    <main class="container" style="margin-top: 2rem;">
+        <div class="row">
+            <div class="col s12">
+                <div class="card">
+                    <div class="card-content">
+                        <span class="card-title">
+                            <i class="material-icons left">admin_panel_settings</i>
+                            Panel de Administración
+                        </span>
+                        <p>Bienvenido <strong>Administrador</strong>, aquí puedes gestionar todos los usuarios del sistema.</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="row">
+            <div class="col s12">
+                <div class="card">
+                    <div class="card-content">
+                        <span class="card-title">Resumen del Sistema</span>
+                        <div class="row" style="margin-bottom: 0;">
+                            <div class="col s12 m4">
+                                <div style="text-align: center; padding: 15px;">
+                                    <h4 id="totalUsers" style="margin: 0; color: #2196f3;">--</h4>
+                                    <p style="margin: 5px 0 0 0;">Total de usuarios</p>
+                                </div>
+                            </div>
+                            <div class="col s12 m4">
+                                <div style="text-align: center; padding: 15px;">
+                                    <h4 id="regularUsers" style="margin: 0; color: #4caf50;">--</h4>
+                                    <p style="margin: 5px 0 0 0;">Usuarios</p>
+                                </div>
+                            </div>
+                            <div class="col s12 m4">
+                                <div style="text-align: center; padding: 15px;">
+                                    <h4 id="adminUsers" style="margin: 0; color: #ff9800;">--</h4>
+                                    <p style="margin: 5px 0 0 0;">Administradores</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="row">
+            <div class="col s12">
+                <div class="card">
+                    <div class="card-content">
+                        <span class="card-title">
+                            <i class="material-icons left">list</i>
+                            Lista de Usuarios
+                        </span>
+                        
+                        <div id="loadingUsers" class="center-align" style="padding: 2rem;">
+                            <div class="preloader-wrapper big active">
+                                <div class="spinner-layer spinner-blue-only">
+                                    <div class="circle-clipper left">
+                                        <div class="circle"></div>
+                                    </div>
+                                    <div class="gap-patch">
+                                        <div class="circle"></div>
+                                    </div>
+                                    <div class="circle-clipper right">
+                                        <div class="circle"></div>
+                                    </div>
+                                </div>
+                            </div>
+                            <p>Cargando usuarios...</p>
+                        </div>
+                        
+                        <div id="usersContent" style="display: none;">
+                            <table class="user-table striped responsive-table">
+                                <thead>
+                                    <tr>
+                                        <th>Nombre</th>
+                                        <th>Email</th>
+                                        <th>Teléfono</th>
+                                        <th>Edad</th>
+                                        <th>Roles</th>
+                                        <th>Fecha Registro</th>
+                                        <th>Acciones</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="usersTableBody">
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- Modal para ver detalles del usuario -->
+    <div id="userModal" class="modal">
+        <div class="modal-content">
+            <h4><i class="material-icons left">person</i>Detalles del Usuario</h4>
+            <div id="userDetails"></div>
+        </div>
+        <div class="modal-footer">
+            <a href="#!" class="modal-close waves-effect waves-green btn-flat">Cerrar</a>
+        </div>
+    </div>
+
+    <!-- Materialize JS -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/materialize/1.0.0/js/materialize.min.js"></script>
+    
+    <script>
+    document.addEventListener('DOMContentLoaded', function() {
+        // Initialize Materialize components
+        M.AutoInit();
+        
+        // Check authentication
+        checkAuth();
+        
+        // Load users
+        loadUsers();
+    });
+
+    function checkAuth() {
+        const token = sessionStorage.getItem('token');
+        if (!token) {
+            window.location.href = '/signin';
+            return;
+        }
+        
+        try {
+            const payload = JSON.parse(atob(token.split('.')[1]));
+            const currentTime = Math.floor(Date.now() / 1000);
+            
+            if (payload.exp < currentTime) {
+                sessionStorage.removeItem('token');
+                M.toast({html: 'Tu sesión ha expirado', classes: 'orange'});
+                window.location.href = '/signin';
+                return;
+            }
+            
+            // Check if user is admin
+            if (!payload.roles.includes('admin')) {
+                window.location.href = '/403';
+                return;
+            }
+        } catch (error) {
+            sessionStorage.removeItem('token');
+            window.location.href = '/signin';
+            return;
+        }
+    }
+
+    async function loadUsers() {
+        try {
+            const token = sessionStorage.getItem('token');
+            const response = await fetch('/api/users', {
+                headers: {
+                    'Authorization': `Bearer ${token}`
+                }
+            });
+            
+            if (response.ok) {
+                const users = await response.json();
+                displayUsers(users);
+                updateStats(users);
+            } else {
+                M.toast({html: 'Error al cargar usuarios', classes: 'red'});
+            }
+        } catch (error) {
+            M.toast({html: 'Error de conexión', classes: 'red'});
+        } finally {
+            document.getElementById('loadingUsers').style.display = 'none';
+            document.getElementById('usersContent').style.display = 'block';
+        }
+    }
+
+    function displayUsers(users) {
+        const tbody = document.getElementById('usersTableBody');
+        tbody.innerHTML = '';
+        
+        users.forEach(user => {
+            const row = document.createElement('tr');
+            row.innerHTML = `
+                <td>${user.name} ${user.lastName || ''}</td>
+                <td>${user.email}</td>
+                <td>${user.phoneNumber || 'N/A'}</td>
+                <td>${user.age || 'N/A'}</td>
+                <td>
+                    ${user.roles.map(role => 
+                        `<span class="chip ${role.name === 'admin' ? 'red' : 'blue'} white-text">${role.name}</span>`
+                    ).join(' ')}
+                </td>
+                <td>${formatDate(user.createdAt)}</td>
+                <td>
+                    <button class="btn-small blue" onclick="viewUser('${user._id}')">
+                        <i class="material-icons">visibility</i>
+                    </button>
+                </td>
+            `;
+            tbody.appendChild(row);
+        });
+    }
+
+    function updateStats(users) {
+        const totalUsers = users.length;
+        const adminUsers = users.filter(user => 
+            user.roles.some(role => role.name === 'admin')
+        ).length;
+        const regularUsers = totalUsers - adminUsers;
+        
+        document.getElementById('totalUsers').textContent = totalUsers;
+        document.getElementById('adminUsers').textContent = adminUsers;
+        document.getElementById('regularUsers').textContent = regularUsers;
+    }
+
+    async function viewUser(userId) {
+        try {
+            const token = sessionStorage.getItem('token');
+            const response = await fetch('/api/users', {
+                headers: {
+                    'Authorization': `Bearer ${token}`
+                }
+            });
+            const users = await response.json();
+            const user = users.find(u => u._id === userId);
+            
+            if (user) {
+                const userDetails = document.getElementById('userDetails');
+                userDetails.innerHTML = `
+                    <div class="row">
+                        <div class="col s12 m6">
+                            <p><strong>Nombre:</strong> ${user.name} ${user.lastName || ''}</p>
+                            <p><strong>Email:</strong> ${user.email}</p>
+                            <p><strong>Teléfono:</strong> ${user.phoneNumber || 'N/A'}</p>
+                            <p><strong>Fecha de nacimiento:</strong> ${user.birthdate ? formatDate(user.birthdate) : 'N/A'}</p>
+                            <p><strong>Edad:</strong> ${user.age || 'N/A'} años</p>
+                        </div>
+                        <div class="col s12 m6">
+                            <p><strong>Dirección:</strong> ${user.address || 'N/A'}</p>
+                            <p><strong>Roles:</strong> ${user.roles.map(r => r.name).join(', ')}</p>
+                            <p><strong>Fecha de registro:</strong> ${formatDate(user.createdAt)}</p>
+                            <p><strong>Última actualización:</strong> ${formatDate(user.updatedAt)}</p>
+                            ${user.url_profile ? `<p><strong>Foto de perfil:</strong> <a href="${user.url_profile}" target="_blank">Ver imagen</a></p>` : ''}
+                        </div>
+                    </div>
+                `;
+                
+                const modalInstance = M.Modal.getInstance(document.getElementById('userModal'));
+                modalInstance.open();
+            }
+        } catch (error) {
+            M.toast({html: 'Error al cargar detalles del usuario', classes: 'red'});
+        }
+    }
+
+    function formatDate(dateString) {
+        const options = { 
+            year: 'numeric', 
+            month: 'long', 
+            day: 'numeric' 
+        };
+        return new Date(dateString).toLocaleDateString('es-ES', options);
+    }
+
+    function logout() {
+        sessionStorage.removeItem('token');
+        M.toast({html: 'Sesión cerrada correctamente', classes: 'green'});
+        setTimeout(() => {
+            window.location.href = '/signin';
+        }, 1000);
+    }
+    </script>
+</body>
+</html>
